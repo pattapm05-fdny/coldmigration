@@ -1,0 +1,18 @@
+[Unit]
+Description=Cold Fusion Migration - Vite Dev Server
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/cloudflare/cold-fusion-migration
+Environment=NODE_ENV=development
+Environment=PATH=/home/ubuntu/.local/share/fnm/node-versions/v22.14.0/installation/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/home/ubuntu/.local/share/fnm/node-versions/v22.14.0/installation/bin/npm run dev -- --host 0.0.0.0
+Restart=on-failure
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
