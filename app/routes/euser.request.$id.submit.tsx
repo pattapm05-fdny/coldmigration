@@ -26,7 +26,15 @@ export async function action({ context, params }: Route.ActionArgs) {
     return redirect(`/euser/request/${requestId}/submit`);
   }
 
+  const request = await getRequest(db, requestId);
   await updateRequestStatus(db, requestId, "Submitted");
+  console.log(JSON.stringify({
+    event: "expense_submitted",
+    requestId,
+    tarNumber: request?.tar_number,
+    traveler: request ? `${request.traveler_fname} ${request.traveler_lname}` : null,
+    email: request?.traveler_email,
+  }));
   return redirect(`/euser/request/${requestId}`);
 }
 

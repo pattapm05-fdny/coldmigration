@@ -5,7 +5,7 @@
   "scripts": {
     "build": "react-router build",
     "cf-typegen": "wrangler types",
-    "deploy": "npm run build && wrangler deploy",
+    "deploy": "npm run build && sed -i 's/\"database_id\":\"local\"/\"database_id\":\"e4cfc758-6093-4a30-bd4f-94d42d26b473\"/' build/server/wrangler.json && CLOUDFLARE_ACCOUNT_ID=58e7c5e56ef93b5ae3b00dbf4e986135 wrangler deploy -c build/server/wrangler.json",
     "dev": "react-router dev",
     "postinstall": "npm run cf-typegen",
     "preview": "npm run build && vite preview",

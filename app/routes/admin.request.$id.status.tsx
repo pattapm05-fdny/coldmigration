@@ -1,6 +1,7 @@
 import { Form, redirect, useActionData, useLoaderData } from "react-router";
 import type { Route } from "./+types/admin.request.$id.status";
 import { getRequest, updateRequestStatus } from "~/lib/db.server";
+
 import { requireAdminFull } from "~/lib/auth-middleware.server";
 import { statusSchema, parseFormData } from "~/lib/validators.server";
 import { FormSection } from "~/components/ui/form-section";
@@ -21,7 +22,16 @@ export async function action({ request, context, params }: Route.ActionArgs) {
   const parsed = parseFormData(statusSchema, formData);
   if (!parsed.success) return { errors: parsed.errors };
 
+  const tarRequest = await getRequest(context.cloudflare.env.TAR_DB, requestId);
   await updateRequestStatus(context.cloudflare.env.TAR_DB, requestId, parsed.data.status, parsed.data.status_description);
+  console.log(JSON.stringify({
+    event: "status_changed",
+    requestId,
+    tarNumber: tarRequest?.tar_number,
+    traveler: tarRequest ? `${tarRequest.traveler_fname} ${tarRequest.traveler_lname}` : null,
+    oldStatus: tarRequest?.status,
+    newStatus: parsed.data.status,
+  }));
   return redirect(`/admin/request/${requestId}`);
 }
 
