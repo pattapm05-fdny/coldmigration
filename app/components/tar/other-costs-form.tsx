@@ -1,4 +1,3 @@
-import { FormField, TextAreaField } from "~/components/ui/form-field";
 import { FormSection } from "~/components/ui/form-section";
 import type { TarOtherCosts } from "~/types/tar";
 
@@ -10,27 +9,79 @@ export function OtherCostsForm({
   errors?: Record<string, string>;
 }) {
   return (
-    <FormSection title="Other Costs">
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-        <FormField label="Airfare ($)" name="airfare" type="number" defaultValue={defaults?.airfare ?? 0} />
-        <FormField label="Train ($)" name="train" type="number" defaultValue={defaults?.train ?? 0} />
-        <FormField label="Bus ($)" name="bus" type="number" defaultValue={defaults?.bus ?? 0} />
-        <FormField label="Taxi ($)" name="taxi" type="number" defaultValue={defaults?.taxi ?? 0} />
-        <FormField label="Car Rental ($)" name="car_rental" type="number" defaultValue={defaults?.car_rental ?? 0} />
-        <FormField label="Fuel ($)" name="fuel" type="number" defaultValue={defaults?.fuel ?? 0} />
-        <FormField label="Tolls ($)" name="tolls" type="number" defaultValue={defaults?.tolls ?? 0} />
-        <FormField label="Parking ($)" name="parking" type="number" defaultValue={defaults?.parking ?? 0} />
-        <FormField label="Lodging ($)" name="lodging_cost" type="number" defaultValue={defaults?.lodging_cost ?? 0} />
-        <FormField label="Meals ($)" name="meals" type="number" defaultValue={defaults?.meals ?? 0} />
-        <FormField label="Registration ($)" name="registration" type="number" defaultValue={defaults?.registration ?? 0} />
-        <FormField label="Misc ($)" name="misc" type="number" defaultValue={defaults?.misc ?? 0} />
+    <FormSection title="Supplemental Accommodations">
+      <p className="text-sm text-red-500 mb-4">All costs are totals for all travelers involved</p>
+      <div className="space-y-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Car Rental:</label>
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-gray-500">$</span>
+              <input
+                name="car_rental"
+                type="number"
+                step="0.01"
+                min="0"
+                defaultValue={defaults?.car_rental ?? 0}
+                className="block w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Meals:</label>
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-gray-500">$</span>
+              <input
+                name="meals"
+                type="number"
+                step="0.01"
+                min="0"
+                defaultValue={defaults?.meals ?? 0}
+                className="block w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Ground Transportation:</label>
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-gray-500">$</span>
+              <input
+                name="ground_transportation"
+                type="number"
+                step="0.01"
+                min="0"
+                defaultValue={defaults?.ground_transportation ?? 0}
+                className="block w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Other:</label>
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-gray-500">$</span>
+              <input
+                name="other_cost"
+                type="number"
+                step="0.01"
+                min="0"
+                defaultValue={defaults?.other_cost ?? 0}
+                className="block w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+              />
+            </div>
+          </div>
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-red-500 mb-1">Please specify Other Costs</label>
+          <textarea
+            name="other_description"
+            defaultValue={defaults?.other_description ?? ""}
+            maxLength={200}
+            rows={4}
+            className="block w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+          />
+          <p className="text-xs text-gray-500 mt-1">200 characters max</p>
+        </div>
       </div>
-      <TextAreaField
-        label="Misc Description"
-        name="misc_description"
-        defaultValue={defaults?.misc_description ?? ""}
-        rows={2}
-      />
     </FormSection>
   );
 }

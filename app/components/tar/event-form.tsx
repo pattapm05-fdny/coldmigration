@@ -102,24 +102,26 @@ export function EventForm({
           />
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <FormField
-            label="Travel Date From"
-            name="date_from"
-            type="date"
-            required
-            defaultValue={defaults?.date_from ?? ""}
-            error={errors?.date_from}
-          />
-          <FormField
-            label="Travel Date To"
-            name="date_to"
-            type="date"
-            required
-            defaultValue={defaults?.date_to ?? ""}
-            error={errors?.date_to}
-          />
-        </div>
+        {showDateRange && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <FormField
+              label="Event Date From"
+              name="date_from"
+              type="date"
+              required
+              defaultValue={defaults?.date_from ?? ""}
+              error={errors?.date_from}
+            />
+            <FormField
+              label="Event Date To"
+              name="date_to"
+              type="date"
+              required
+              defaultValue={defaults?.date_to ?? ""}
+              error={errors?.date_to}
+            />
+          </div>
+        )}
 
         <TextAreaField
           label="Purpose of Travel"

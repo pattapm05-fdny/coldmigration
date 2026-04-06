@@ -7,6 +7,8 @@ export const requestSchema = z.object({
   traveler_email: z.string().email("Valid email is required"),
   traveler_phone: z.string().optional().default(""),
   traveler_reference: z.string().optional().default(""),
+  additional_travelers_yn: z.enum(["Y", "N"], { message: "Please select Yes or No" }),
+  first_time_traveler: z.string().optional().default("N"),
   preparer_fname: z.string().optional().default(""),
   preparer_lname: z.string().optional().default(""),
   preparer_email: z.string().email().optional().or(z.literal("")),
@@ -19,8 +21,8 @@ export const eventInfoSchema = z.object({
   event_type: z.enum(["SD", "MD"]).optional(),
   destination: z.string().min(1, "Destination is required").max(50),
   event_date: z.string().optional().default(""),
-  date_from: z.string().min(1, "Travel date from is required"),
-  date_to: z.string().min(1, "Travel date to is required"),
+  date_from: z.string().optional().default(""),
+  date_to: z.string().optional().default(""),
   purpose: z.string().min(1, "Purpose of travel is required").max(1000),
   cost: z.coerce.number().min(0, "Cost must be a positive number"),
   benefit: z.string().min(1, "Benefit to department is required").max(1000),
@@ -32,46 +34,44 @@ export const travelInfoSchema = z.object({
   departure_time: z.string().optional().default(""),
   return_date: z.string().min(1, "Return date is required"),
   return_time: z.string().optional().default(""),
-  daily_return: z.enum(["Y", "N"]).optional().default("N"),
-  travel_modes: z.array(z.string()).min(1, "At least one travel mode is required"),
+  travel_mode: z.enum(["AI", "TR", "CV", "PC", "RC"], { message: "Travel mode is required" }),
+  travel_cost: z.coerce.number().min(0).optional().default(0),
+  est_tolls: z.coerce.number().min(0).optional().default(0),
+  est_gas_cost: z.coerce.number().min(0).optional().default(0),
+  est_mileage: z.coerce.number().min(0).optional().default(0),
 });
 
 export const lodgingSchema = z.object({
+  lodging_type: z.enum(["HT", "OL", "NO"], { message: "Lodging type is required" }),
   hotel_name: z.string().optional().default(""),
-  hotel_address: z.string().optional().default(""),
-  hotel_city: z.string().optional().default(""),
-  hotel_state: z.string().optional().default(""),
-  hotel_zip: z.string().optional().default(""),
   hotel_phone: z.string().optional().default(""),
-  check_in_date: z.string().optional().default(""),
-  check_out_date: z.string().optional().default(""),
   nightly_rate: z.coerce.number().min(0).optional().default(0),
+  num_rooms: z.coerce.number().int().min(0).optional().default(1),
   num_nights: z.coerce.number().int().min(0).optional().default(0),
+  gsa_per_diem_rate: z.coerce.number().min(0).optional().default(0),
 });
 
 export const otherCostsSchema = z.object({
-  airfare: z.coerce.number().min(0).default(0),
-  train: z.coerce.number().min(0).default(0),
-  bus: z.coerce.number().min(0).default(0),
-  taxi: z.coerce.number().min(0).default(0),
   car_rental: z.coerce.number().min(0).default(0),
-  fuel: z.coerce.number().min(0).default(0),
-  tolls: z.coerce.number().min(0).default(0),
-  parking: z.coerce.number().min(0).default(0),
-  lodging_cost: z.coerce.number().min(0).default(0),
   meals: z.coerce.number().min(0).default(0),
-  registration: z.coerce.number().min(0).default(0),
-  misc: z.coerce.number().min(0).default(0),
-  misc_description: z.string().optional().default(""),
+  ground_transportation: z.coerce.number().min(0).default(0),
+  other_cost: z.coerce.number().min(0).default(0),
+  other_description: z.string().max(200).optional().default(""),
 });
 
 export const fiscalImpactSchema = z.object({
-  funding_source: z.string().optional().default(""),
-  budget_code: z.string().optional().default(""),
-  coib_code: z.string().optional().default(""),
-  fiscal_year: z.string().optional().default(""),
-  amount: z.coerce.number().min(0).optional().default(0),
-  notes: z.string().optional().default(""),
+  enterprise_account: z.enum(["Y", "N"], { message: "Please select Yes or No" }),
+  rental_company_name: z.string().optional().default(""),
+  payment_method: z.enum(["TC", "EL", "RE", "PO", "EP", "NA"], { message: "Payment method is required" }),
+  cardholder_name: z.string().optional().default(""),
+  card_last_four: z.string().max(4).optional().default(""),
+  funding_source: z.enum(["FD", "GT", "OG", "PF"], { message: "Funding source is required" }),
+  grant_name: z.string().optional().default(""),
+  budget_line_travel: z.string().optional().default(""),
+  budget_line_backfill: z.string().optional().default(""),
+  initial_cost_born_by_dept: z.enum(["Y", "N", "Z"]).optional().default("Y"),
+  dept_time: z.enum(["Y", "N"], { message: "Please select Yes or No" }),
+  guest_speaker: z.enum(["Y", "N"], { message: "Please select Yes or No" }),
 });
 
 export const documentSchema = z.object({
@@ -127,22 +127,9 @@ export function parseFormData<T extends z.ZodTypeAny>(
 ): { success: true; data: z.infer<T> } | { success: false; errors: Record<string, string> } {
   const raw = Object.fromEntries(formData);
 
-  // Handle array fields (e.g., travel_modes checkboxes)
-  const seen = new Set<string>();
-  for (const [key] of formData.entries()) {
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const all = formData.getAll(key);
-    if (all.length > 1) {
-      (raw as Record<string, unknown>)[key] = all;
-    }
-  }
-
-  // Always wrap known array fields as arrays even if single-valued
-  for (const [key, value] of Object.entries(raw)) {
-    if (!Array.isArray(value) && key === "travel_modes") {
-      (raw as Record<string, unknown>)[key] = [value];
-    }
+  // Handle checkbox → "on" to "Y" for known boolean fields
+  if (raw.first_time_traveler === "on") {
+    (raw as Record<string, unknown>).first_time_traveler = "Y";
   }
 
   const result = schema.safeParse(raw);

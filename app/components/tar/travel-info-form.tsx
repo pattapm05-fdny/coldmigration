@@ -1,27 +1,28 @@
+import { useState } from "react";
 import { FormField } from "~/components/ui/form-field";
 import { FormSection } from "~/components/ui/form-section";
-import type { TarTravelInfo, TarTravelMode } from "~/types/tar";
+import type { TarTravelInfo } from "~/types/tar";
 
-const TRAVEL_MODE_OPTIONS = [
-  "Air",
-  "Train",
-  "Bus",
-  "Personal Car",
-  "Rental Car",
-  "Taxi/Car Service",
-  "Other",
+const TRAVEL_MODES = [
+  { value: "AI", label: "Airline" },
+  { value: "TR", label: "Train" },
+  { value: "CV", label: "City Vehicle" },
+  { value: "PC", label: "Personal Car" },
+  { value: "RC", label: "Rental Car" },
 ];
 
 export function TravelInfoForm({
   defaults,
-  modes,
   errors,
 }: {
   defaults?: Partial<TarTravelInfo> | null;
-  modes?: TarTravelMode[];
   errors?: Record<string, string>;
 }) {
-  const selectedModes = new Set(modes?.map((m) => m.mode_type) || []);
+  const [mode, setMode] = useState(defaults?.travel_mode || "");
+
+  const showTravelCost = mode === "AI" || mode === "TR" || mode === "RC";
+  const showTollsAndGas = mode === "CV";
+  const showTollsAndMileage = mode === "PC";
 
   return (
     <FormSection title="Travel Information">
@@ -58,53 +59,84 @@ export function TravelInfoForm({
         </div>
 
         <div>
-          <span className="block text-sm font-medium text-gray-700 mb-2">Daily Return?</span>
-          <div className="flex gap-6">
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="radio"
-                name="daily_return"
-                value="Y"
-                defaultChecked={defaults?.daily_return === "Y"}
-                className="h-4 w-4 text-blue-600 border-gray-300"
-              />
-              Yes
-            </label>
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="radio"
-                name="daily_return"
-                value="N"
-                defaultChecked={defaults?.daily_return !== "Y"}
-                className="h-4 w-4 text-blue-600 border-gray-300"
-              />
-              No
-            </label>
-          </div>
-        </div>
-
-        <div>
           <span className="block text-sm font-medium text-gray-700 mb-2">
-            Mode of Travel <span className="text-red-500">*</span>
+            Primary Travel Mode: <span className="text-red-500">*</span>
           </span>
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-            {TRAVEL_MODE_OPTIONS.map((mode) => (
-              <label key={mode} className="flex items-center gap-2 text-sm">
+          <div className="flex flex-wrap gap-4">
+            {TRAVEL_MODES.map((m) => (
+              <label key={m.value} className="flex items-center gap-2 text-sm">
                 <input
-                  type="checkbox"
-                  name="travel_modes"
-                  value={mode}
-                  defaultChecked={selectedModes.has(mode)}
-                  className="h-4 w-4 rounded text-blue-600 border-gray-300"
+                  type="radio"
+                  name="travel_mode"
+                  value={m.value}
+                  checked={mode === m.value}
+                  onChange={(e) => setMode(e.target.value)}
+                  className="h-4 w-4 text-blue-600 border-gray-300"
                 />
-                {mode}
+                {m.label}
               </label>
             ))}
           </div>
-          {errors?.travel_modes && (
-            <p className="text-sm text-red-600 mt-1">{errors.travel_modes}</p>
+          {errors?.travel_mode && (
+            <p className="text-sm text-red-600 mt-1">{errors.travel_mode}</p>
           )}
         </div>
+
+        {showTravelCost && (
+          <div className="mt-2">
+            <FormField
+              label="Travel Cost ($)"
+              name="travel_cost"
+              type="number"
+              required
+              defaultValue={defaults?.travel_cost ?? 0}
+              error={errors?.travel_cost}
+            />
+            <p className="text-sm text-red-500 mt-1">This is the total cost for all travelers involved</p>
+          </div>
+        )}
+
+        {showTollsAndGas && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
+            <FormField
+              label="Est. Tolls ($)"
+              name="est_tolls"
+              type="number"
+              required
+              defaultValue={defaults?.est_tolls ?? 0}
+              error={errors?.est_tolls}
+            />
+            <FormField
+              label="Est. Gas Cost ($)"
+              name="est_gas_cost"
+              type="number"
+              required
+              defaultValue={defaults?.est_gas_cost ?? 0}
+              error={errors?.est_gas_cost}
+            />
+          </div>
+        )}
+
+        {showTollsAndMileage && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
+            <FormField
+              label="Est. Tolls ($)"
+              name="est_tolls"
+              type="number"
+              required
+              defaultValue={defaults?.est_tolls ?? 0}
+              error={errors?.est_tolls}
+            />
+            <FormField
+              label="Est. Mileage"
+              name="est_mileage"
+              type="number"
+              required
+              defaultValue={defaults?.est_mileage ?? 0}
+              error={errors?.est_mileage}
+            />
+          </div>
+        )}
       </div>
     </FormSection>
   );

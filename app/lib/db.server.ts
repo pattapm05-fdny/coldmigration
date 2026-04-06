@@ -44,6 +44,8 @@ export async function createRequest(
     traveler_email: string;
     traveler_phone?: string;
     traveler_reference?: string;
+    additional_travelers_yn?: string;
+    first_time_traveler?: string;
     preparer_fname?: string;
     preparer_lname?: string;
     preparer_email?: string;
@@ -55,8 +57,9 @@ export async function createRequest(
       `INSERT INTO tar_requests (
         tar_number, confirmation_id, traveler_fname, traveler_lname, traveler_title,
         traveler_email, traveler_phone, traveler_reference,
+        additional_travelers_yn, first_time_traveler,
         preparer_fname, preparer_lname, preparer_email, preparer_phone
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       data.tar_number,
@@ -67,6 +70,8 @@ export async function createRequest(
       data.traveler_email,
       data.traveler_phone || null,
       data.traveler_reference || null,
+      data.additional_travelers_yn || "N",
+      data.first_time_traveler || "N",
       data.preparer_fname || null,
       data.preparer_lname || null,
       data.preparer_email || null,
@@ -86,6 +91,8 @@ export async function updatePersonnelInfo(
     traveler_email: string;
     traveler_phone?: string;
     traveler_reference?: string;
+    additional_travelers_yn?: string;
+    first_time_traveler?: string;
     preparer_fname?: string;
     preparer_lname?: string;
     preparer_email?: string;
@@ -97,6 +104,7 @@ export async function updatePersonnelInfo(
       `UPDATE tar_requests SET
         traveler_fname = ?, traveler_lname = ?, traveler_title = ?,
         traveler_email = ?, traveler_phone = ?, traveler_reference = ?,
+        additional_travelers_yn = ?, first_time_traveler = ?,
         preparer_fname = ?, preparer_lname = ?, preparer_email = ?, preparer_phone = ?,
         updated_at = datetime('now')
       WHERE id = ?`
@@ -108,6 +116,8 @@ export async function updatePersonnelInfo(
       data.traveler_email,
       data.traveler_phone || null,
       data.traveler_reference || null,
+      data.additional_travelers_yn || "N",
+      data.first_time_traveler || "N",
       data.preparer_fname || null,
       data.preparer_lname || null,
       data.preparer_email || null,
@@ -277,12 +287,14 @@ export async function upsertTravelInfo(
 ): Promise<void> {
   await db
     .prepare(
-      `INSERT INTO tar_travel_info (request_id, departure_date, departure_time, return_date, return_time, daily_return)
-       VALUES (?, ?, ?, ?, ?, ?)
+      `INSERT INTO tar_travel_info (request_id, departure_date, departure_time, return_date, return_time, travel_mode, travel_cost, est_tolls, est_gas_cost, est_mileage)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(request_id) DO UPDATE SET
          departure_date = excluded.departure_date, departure_time = excluded.departure_time,
          return_date = excluded.return_date, return_time = excluded.return_time,
-         daily_return = excluded.daily_return`
+         travel_mode = excluded.travel_mode, travel_cost = excluded.travel_cost,
+         est_tolls = excluded.est_tolls, est_gas_cost = excluded.est_gas_cost,
+         est_mileage = excluded.est_mileage`
     )
     .bind(
       requestId,
@@ -290,7 +302,11 @@ export async function upsertTravelInfo(
       data.departure_time || null,
       data.return_date,
       data.return_time || null,
-      data.daily_return || "N"
+      data.travel_mode || null,
+      data.travel_cost || 0,
+      data.est_tolls || 0,
+      data.est_gas_cost || 0,
+      data.est_mileage || 0
     )
     .run();
 }
@@ -342,27 +358,23 @@ export async function upsertLodging(
 ): Promise<void> {
   await db
     .prepare(
-      `INSERT INTO tar_lodging (request_id, hotel_name, hotel_address, hotel_city, hotel_state, hotel_zip, hotel_phone, check_in_date, check_out_date, nightly_rate, num_nights)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO tar_lodging (request_id, lodging_type, hotel_name, hotel_phone, nightly_rate, num_rooms, num_nights, gsa_per_diem_rate)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(request_id) DO UPDATE SET
-         hotel_name = excluded.hotel_name, hotel_address = excluded.hotel_address,
-         hotel_city = excluded.hotel_city, hotel_state = excluded.hotel_state,
-         hotel_zip = excluded.hotel_zip, hotel_phone = excluded.hotel_phone,
-         check_in_date = excluded.check_in_date, check_out_date = excluded.check_out_date,
-         nightly_rate = excluded.nightly_rate, num_nights = excluded.num_nights`
+         lodging_type = excluded.lodging_type, hotel_name = excluded.hotel_name,
+         hotel_phone = excluded.hotel_phone, nightly_rate = excluded.nightly_rate,
+         num_rooms = excluded.num_rooms, num_nights = excluded.num_nights,
+         gsa_per_diem_rate = excluded.gsa_per_diem_rate`
     )
     .bind(
       requestId,
+      data.lodging_type || "HT",
       data.hotel_name || null,
-      data.hotel_address || null,
-      data.hotel_city || null,
-      data.hotel_state || null,
-      data.hotel_zip || null,
       data.hotel_phone || null,
-      data.check_in_date || null,
-      data.check_out_date || null,
       data.nightly_rate || null,
-      data.num_nights || null
+      data.num_rooms || 1,
+      data.num_nights || null,
+      data.gsa_per_diem_rate || null
     )
     .run();
 }
@@ -384,48 +396,27 @@ export async function getOtherCosts(
 export async function upsertOtherCosts(
   db: D1Database,
   requestId: number,
-  data: Omit<TarOtherCosts, "id" | "request_id" | "total">
+  data: { car_rental: number; meals: number; ground_transportation: number; other_cost: number; other_description?: string }
 ): Promise<void> {
-  const total =
-    (data.airfare || 0) +
-    (data.train || 0) +
-    (data.bus || 0) +
-    (data.taxi || 0) +
-    (data.car_rental || 0) +
-    (data.fuel || 0) +
-    (data.tolls || 0) +
-    (data.parking || 0) +
-    (data.lodging_cost || 0) +
-    (data.meals || 0) +
-    (data.registration || 0) +
-    (data.misc || 0);
+  const total = (data.car_rental || 0) + (data.meals || 0) + (data.ground_transportation || 0) + (data.other_cost || 0);
 
   await db
     .prepare(
-      `INSERT INTO tar_other_costs (request_id, airfare, train, bus, taxi, car_rental, fuel, tolls, parking, lodging_cost, meals, registration, misc, misc_description, total)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO tar_other_costs (request_id, car_rental, meals, ground_transportation, other_cost, other_description, total)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(request_id) DO UPDATE SET
-         airfare = excluded.airfare, train = excluded.train, bus = excluded.bus,
-         taxi = excluded.taxi, car_rental = excluded.car_rental, fuel = excluded.fuel,
-         tolls = excluded.tolls, parking = excluded.parking, lodging_cost = excluded.lodging_cost,
-         meals = excluded.meals, registration = excluded.registration, misc = excluded.misc,
-         misc_description = excluded.misc_description, total = excluded.total`
+         car_rental = excluded.car_rental, meals = excluded.meals,
+         ground_transportation = excluded.ground_transportation,
+         other_cost = excluded.other_cost, other_description = excluded.other_description,
+         total = excluded.total`
     )
     .bind(
       requestId,
-      data.airfare,
-      data.train,
-      data.bus,
-      data.taxi,
       data.car_rental,
-      data.fuel,
-      data.tolls,
-      data.parking,
-      data.lodging_cost,
       data.meals,
-      data.registration,
-      data.misc,
-      data.misc_description || null,
+      data.ground_transportation,
+      data.other_cost,
+      data.other_description || null,
       total
     )
     .run();
@@ -448,25 +439,34 @@ export async function getFiscalImpact(
 export async function upsertFiscalImpact(
   db: D1Database,
   requestId: number,
-  data: Omit<TarFiscalImpact, "id" | "request_id">
+  data: Omit<TarFiscalImpact, "id" | "request_id" | "budget_code" | "coib_code" | "fiscal_year" | "amount" | "notes">
 ): Promise<void> {
   await db
     .prepare(
-      `INSERT INTO tar_fiscal_impact (request_id, funding_source, budget_code, coib_code, fiscal_year, amount, notes)
-       VALUES (?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO tar_fiscal_impact (request_id, enterprise_account, rental_company_name, payment_method, cardholder_name, card_last_four, funding_source, grant_name, budget_line_travel, budget_line_backfill, initial_cost_born_by_dept, dept_time, guest_speaker)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(request_id) DO UPDATE SET
-         funding_source = excluded.funding_source, budget_code = excluded.budget_code,
-         coib_code = excluded.coib_code, fiscal_year = excluded.fiscal_year,
-         amount = excluded.amount, notes = excluded.notes`
+         enterprise_account = excluded.enterprise_account, rental_company_name = excluded.rental_company_name,
+         payment_method = excluded.payment_method, cardholder_name = excluded.cardholder_name,
+         card_last_four = excluded.card_last_four, funding_source = excluded.funding_source,
+         grant_name = excluded.grant_name, budget_line_travel = excluded.budget_line_travel,
+         budget_line_backfill = excluded.budget_line_backfill, initial_cost_born_by_dept = excluded.initial_cost_born_by_dept,
+         dept_time = excluded.dept_time, guest_speaker = excluded.guest_speaker`
     )
     .bind(
       requestId,
+      data.enterprise_account || "Y",
+      data.rental_company_name || null,
+      data.payment_method || null,
+      data.cardholder_name || null,
+      data.card_last_four || null,
       data.funding_source || null,
-      data.budget_code || null,
-      data.coib_code || null,
-      data.fiscal_year || null,
-      data.amount || null,
-      data.notes || null
+      data.grant_name || null,
+      data.budget_line_travel || null,
+      data.budget_line_backfill || null,
+      data.initial_cost_born_by_dept || null,
+      data.dept_time || "Y",
+      data.guest_speaker || "N"
     )
     .run();
 }

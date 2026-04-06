@@ -12,7 +12,7 @@ import "./app.css";
 
 export function meta(): Route.MetaDescriptors {
   return [
-    { title: "Travel Approval Request System" },
+    { title: "Travel Approval Request System - v2 (Feedback 1)" },
     { name: "description", content: "Travel Approval Request management system" },
   ];
 }
